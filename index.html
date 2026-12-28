@@ -44,7 +44,7 @@
 <body>
   <div id="hud">
     <h1>⚽ Ligue BOUSTILA</h1>
-    <p>Étape 2 : Voiture (ZQSD ou Flèches) — Développeur : Mouad Boustila</p>
+    <p>Étape 3 : Voiture + Ballon (ZQSD ou Flèches) — Développeur : Mouad Boustila</p>
   </div>
 
   <canvas id="game"></canvas>
@@ -66,10 +66,9 @@
     const boundW = pitchHalfW * 0.85;
     const boundL = pitchHalfL * 0.85;
 
-    // État de la voiture (angle 0 = orientée vers le fond du terrain, -Z)
     const car = {
       x: 0,
-      z: 10,
+      z: 12,
       angle: 0,
       speed: 0,
       maxSpeed: 24,
@@ -78,6 +77,15 @@
       turnSpeed: 3.1,
       halfW: 1.35,
       halfL: 2.3
+    };
+
+    const ball = {
+      x: 0,
+      z: 0,
+      vx: 0,
+      vz: 0,
+      radius: 1.15,
+      friction: 1.8
     };
 
     const keys = {};
@@ -95,7 +103,8 @@
       const scale = cam.fov / Math.max(4, dz);
       return {
         x: canvas.width / 2 + dx * scale,
-        y: canvas.height * 0.42 - dy * scale
+        y: canvas.height * 0.42 - dy * scale,
+        scale
       };
     }
 
@@ -156,6 +165,85 @@
 
       car.x = Math.max(-boundW, Math.min(boundW, car.x));
       car.z = Math.max(-boundL, Math.min(boundL, car.z));
+
+      // Collision voiture -> ballon
+      const dx = ball.x - car.x;
+      const dz = ball.z - car.z;
+      const dist = Math.hypot(dx, dz);
+      const hitRadius = ball.radius + Math.max(car.halfW, car.halfL) * 0.75;
+
+      if (dist < hitRadius && dist > 0.0001) {
+        const nx = dx / dist;
+        const nz = dz / dist;
+        const overlap = hitRadius - dist;
+        ball.x += nx * overlap;
+        ball.z += nz * overlap;
+
+        const impactSpeed = Math.max(8, Math.abs(car.speed) * 1.45);
+        ball.vx = nx * impactSpeed;
+        ball.vz = nz * impactSpeed;
+      }
+
+      // Déplacement et frottement du ballon
+      ball.x += ball.vx * dt;
+      ball.z += ball.vz * dt;
+      const ballDamp = Math.exp(-ball.friction * dt);
+      ball.vx *= ballDamp;
+      ball.vz *= ballDamp;
+
+      if (ball.x < -boundW + ball.radius) {
+        ball.x = -boundW + ball.radius;
+        ball.vx = Math.abs(ball.vx) * 0.75;
+      } else if (ball.x > boundW - ball.radius) {
+        ball.x = boundW - ball.radius;
+        ball.vx = -Math.abs(ball.vx) * 0.75;
+      }
+
+      if (ball.z < -boundL + ball.radius) {
+        ball.z = -boundL + ball.radius;
+        ball.vz = Math.abs(ball.vz) * 0.75;
+      } else if (ball.z > boundL - ball.radius) {
+        ball.z = boundL - ball.radius;
+        ball.vz = -Math.abs(ball.vz) * 0.75;
+      }
+    }
+
+    function drawBall() {
+      const shadowPt = project(ball.x, 0.03, ball.z);
+      const centerPt = project(ball.x, ball.radius, ball.z);
+      const pxRadius = Math.max(6, ball.radius * centerPt.scale);
+
+      ctx.beginPath();
+      ctx.ellipse(
+        shadowPt.x,
+        shadowPt.y,
+        pxRadius * 1.05,
+        pxRadius * 0.55,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(centerPt.x, centerPt.y, pxRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#1e293b";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(
+        centerPt.x - pxRadius * 0.25,
+        centerPt.y - pxRadius * 0.25,
+        pxRadius * 0.35,
+        0,
+        Math.PI * 2
+      );
+      ctx.fillStyle = "#1e293b";
+      ctx.fill();
     }
 
     function drawCar() {
@@ -163,14 +251,12 @@
       const l = car.halfL;
       const h = 1.1;
 
-      // Ombre portée sur la pelouse
       const s1 = project(...Object.values(localToWorld(-w * 1.1, 0.03, -l * 1.05, car)));
       const s2 = project(...Object.values(localToWorld(w * 1.1, 0.03, -l * 1.05, car)));
       const s3 = project(...Object.values(localToWorld(w * 1.1, 0.03, l * 1.05, car)));
       const s4 = project(...Object.values(localToWorld(-w * 1.1, 0.03, l * 1.05, car)));
       drawQuad(s1, s2, s3, s4, "rgba(0, 0, 0, 0.35)", null);
 
-      // Coins inférieurs et supérieurs de la carrosserie
       const bFL = localToWorld(-w, 0.2, -l, car);
       const bFR = localToWorld(w, 0.2, -l, car);
       const bBR = localToWorld(w, 0.2, l, car);
@@ -181,119 +267,4 @@
       const tBR = localToWorld(w * 0.9, 0.2 + h * 0.85, l * 0.9, car);
       const tBL = localToWorld(-w * 0.9, 0.2 + h * 0.85, l * 0.9, car);
 
-      // Côtés et avant/arrière
-      drawQuad(project(bFL.x, bFL.y, bFL.z), project(bBL.x, bBL.y, bBL.z), project(tBL.x, tBL.y, tBL.z), project(tFL.x, tFL.y, tFL.z), "#1d4ed8", "#0f172a", 1.5);
-      drawQuad(project(bFR.x, bFR.y, bFR.z), project(bBR.x, bBR.y, bBR.z), project(tBR.x, tBR.y, tBR.z), project(tFR.x, tFR.y, tFR.z), "#1e40af", "#0f172a", 1.5);
-      drawQuad(project(bBL.x, bBL.y, bBL.z), project(bBR.x, bBR.y, bBR.z), project(tBR.x, tBR.y, tBR.z), project(tBL.x, tBL.y, tBL.z), "#172554", "#0f172a", 1.5);
-      drawQuad(project(bFL.x, bFL.y, bFL.z), project(bFR.x, bFR.y, bFR.z), project(tFR.x, tFR.y, tFR.z), project(tFL.x, tFL.y, tFL.z), "#3b82f6", "#0f172a", 1.5);
-
-      // Toit de la voiture
       drawQuad(
-        project(tFL.x, tFL.y, tFL.z),
-        project(tFR.x, tFR.y, tFR.z),
-        project(tBR.x, tBR.y, tBR.z),
-        project(tBL.x, tBL.y, tBL.z),
-        "#60a5fa",
-        "#ffffff",
-        1.5
-      );
-
-      // Repère visuel de l'avant (capot clair)
-      const hood1 = localToWorld(-w * 0.6, 0.22, -l, car);
-      const hood2 = localToWorld(w * 0.6, 0.22, -l, car);
-      const hood3 = localToWorld(w * 0.6, 0.22, -l * 0.55, car);
-      const hood4 = localToWorld(-w * 0.6, 0.22, -l * 0.55, car);
-      drawQuad(
-        project(hood1.x, hood1.y, hood1.z),
-        project(hood2.x, hood2.y, hood2.z),
-        project(hood3.x, hood3.y, hood3.z),
-        project(hood4.x, hood4.y, hood4.z),
-        "#facc15",
-        null
-      );
-    }
-
-    function render() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      grad.addColorStop(0, "#101822");
-      grad.addColorStop(1, "#243447");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Socle du terrain
-      drawQuad(
-        project(-pitchHalfW, 0, -pitchHalfL),
-        project(pitchHalfW, 0, -pitchHalfL),
-        project(pitchHalfW, -1.5, -pitchHalfL),
-        project(-pitchHalfW, -1.5, -pitchHalfL),
-        "#1b5234"
-      );
-      drawQuad(
-        project(-pitchHalfW, 0, pitchHalfL),
-        project(pitchHalfW, 0, pitchHalfL),
-        project(pitchHalfW, -1.5, pitchHalfL),
-        project(-pitchHalfW, -1.5, pitchHalfL),
-        "#143d27"
-      );
-
-      // Pelouse verte
-      drawQuad(
-        project(-pitchHalfW, 0, -pitchHalfL),
-        project(pitchHalfW, 0, -pitchHalfL),
-        project(pitchHalfW, 0, pitchHalfL),
-        project(-pitchHalfW, 0, pitchHalfL),
-        "#2e8b57",
-        "rgba(255,255,255,0.4)"
-      );
-
-      // Lignes blanches du terrain
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2.5;
-
-      const c1 = project(-pitchHalfW * 0.9, 0.02, -pitchHalfL * 0.9);
-      const c2 = project(pitchHalfW * 0.9, 0.02, -pitchHalfL * 0.9);
-      const c3 = project(pitchHalfW * 0.9, 0.02, pitchHalfL * 0.9);
-      const c4 = project(-pitchHalfW * 0.9, 0.02, pitchHalfL * 0.9);
-      ctx.beginPath();
-      ctx.moveTo(c1.x, c1.y);
-      ctx.lineTo(c2.x, c2.y);
-      ctx.lineTo(c3.x, c3.y);
-      ctx.lineTo(c4.x, c4.y);
-      ctx.closePath();
-      ctx.stroke();
-
-      const m1 = project(-pitchHalfW * 0.9, 0.02, 0);
-      const m2 = project(pitchHalfW * 0.9, 0.02, 0);
-      ctx.beginPath();
-      ctx.moveTo(m1.x, m1.y);
-      ctx.lineTo(m2.x, m2.y);
-      ctx.stroke();
-
-      ctx.beginPath();
-      const segs = 36;
-      const r = 5.5;
-      for (let i = 0; i <= segs; i++) {
-        const a = (i / segs) * Math.PI * 2;
-        const pt = project(Math.cos(a) * r, 0.02, Math.sin(a) * r);
-        if (i === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      }
-      ctx.stroke();
-
-      drawCar();
-    }
-
-    let lastTime = performance.now();
-    function loop(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      update(dt);
-      render();
-      requestAnimationFrame(loop);
-    }
-    requestAnimationFrame(loop);
-  </script>
-</body>
-</html>
