@@ -26,7 +26,7 @@
       top: 16px;
       left: 16px;
       z-index: 10;
-      background: rgba(0, 0, 0, 0.65);
+      background: rgba(0, 0, 0, 0.7);
       padding: 12px 16px;
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.15);
@@ -45,14 +45,51 @@
       font-weight: bold;
       color: #facc15;
     }
+    #reset-btn {
+      margin-top: 10px;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #reset-btn:hover {
+      background: #1d4ed8;
+    }
+    #goal-banner {
+      position: fixed;
+      top: 24%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 20;
+      padding: 14px 28px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid #facc15;
+      color: #facc15;
+      font-size: 2.2rem;
+      font-weight: bold;
+      letter-spacing: 2px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    #goal-banner.show {
+      opacity: 1;
+    }
   </style>
 </head>
 <body>
   <div id="hud">
     <h1>⚽ Ligue BOUSTILA</h1>
-    <p>Étape 4 : Cages et score (ZQSD ou Flèches) — Développeur : Mouad Boustila</p>
+    <p>Étape 5 : Caméra + Buts + Reset (ZQSD / Flèches) — Développeur : Mouad Boustila</p>
     <div id="score">Bleu 0 - 0 Rouge</div>
+    <button id="reset-btn" type="button">Reset match</button>
   </div>
+
+  <div id="goal-banner">⚽ BUT !</div>
 
   <canvas id="game"></canvas>
 
@@ -60,6 +97,8 @@
     const canvas = document.getElementById("game");
     const ctx = canvas.getContext("2d");
     const scoreEl = document.getElementById("score");
+    const resetBtn = document.getElementById("reset-btn");
+    const goalBanner = document.getElementById("goal-banner");
 
     function resize() {
       canvas.width = window.innerWidth;
@@ -80,6 +119,7 @@
 
     let scoreBlue = 0;
     let scoreRed = 0;
+    let goalTimer = 0;
 
     const car = {
       x: 0,
@@ -116,8 +156,26 @@
     }
 
     function updateScoreDisplay() {
-      scoreEl.textContent = `Bleu ${scoreBlue} - ${scoreRed} Rouge`;
+      scoreEl.textContent = "Bleu " + scoreBlue + " - " + scoreRed + " Rouge";
     }
+
+    function triggerGoal(teamLabel) {
+      goalBanner.textContent = "⚽ BUT ! (" + teamLabel + ")";
+      goalBanner.classList.add("show");
+      goalTimer = 1.5;
+      updateScoreDisplay();
+      resetPositions();
+    }
+
+    resetBtn.addEventListener("click", () => {
+      scoreBlue = 0;
+      scoreRed = 0;
+      goalTimer = 0;
+      goalBanner.classList.remove("show");
+      updateScoreDisplay();
+      resetPositions();
+      canvas.focus();
+    });
 
     const keys = {};
     window.addEventListener("keydown", (e) => {
@@ -128,10 +186,10 @@
     });
 
     function project(x, y, z) {
-      const dz = z + cam.z;
+      const dz = Math.max(4, z + cam.z);
       const dy = y - cam.y;
       const dx = x - cam.x;
-      const scale = cam.fov / Math.max(4, dz);
+      const scale = cam.fov / dz;
       return {
         x: canvas.width / 2 + dx * scale,
         y: canvas.height * 0.42 - dy * scale,
@@ -179,6 +237,14 @@
     }
 
     function update(dt) {
+      if (goalTimer > 0) {
+        goalTimer -= dt;
+        if (goalTimer <= 0) {
+          goalTimer = 0;
+          goalBanner.classList.remove("show");
+        }
+      }
+
       const forward = keys["z"] || keys["w"] || keys["arrowup"];
       const backward = keys["s"] || keys["arrowdown"];
       const left = keys["q"] || keys["a"] || keys["arrowleft"];
@@ -208,7 +274,13 @@
       car.x = Math.max(-boundW, Math.min(boundW, car.x));
       car.z = Math.max(-boundL, Math.min(boundL, car.z));
 
-      // Collision voiture -> ballon
+      // Caméra douce qui suit la voiture tout en gardant la vue d'ensemble
+      const targetCamX = car.x * 0.45;
+      const targetCamZ = 42 + car.z * 0.25;
+      const camLerp = 1 - Math.exp(-5 * dt);
+      cam.x += (targetCamX - cam.x) * camLerp;
+      cam.z += (targetCamZ - cam.z) * camLerp;
+
       const dx = ball.x - car.x;
       const dz = ball.z - car.z;
       const dist = Math.hypot(dx, dz);
@@ -226,31 +298,26 @@
         ball.vz = nz * impactSpeed;
       }
 
-      // Déplacement et frottement du ballon
       ball.x += ball.vx * dt;
       ball.z += ball.vz * dt;
       const ballDamp = Math.exp(-ball.friction * dt);
       ball.vx *= ballDamp;
       ball.vz *= ballDamp;
 
-      // Vérification des buts (haut = but Rouge à marquer, bas = but Bleu)
       const inGoalWidth = Math.abs(ball.x) < goalHalfW;
 
       if (inGoalWidth && ball.z - ball.radius < -boundL) {
         scoreBlue += 1;
-        updateScoreDisplay();
-        resetPositions();
+        triggerGoal("Bleu");
         return;
       }
 
       if (inGoalWidth && ball.z + ball.radius > boundL) {
         scoreRed += 1;
-        updateScoreDisplay();
-        resetPositions();
+        triggerGoal("Rouge");
         return;
       }
 
-      // Rebonds sur les bords du terrain (hors ouverture des buts)
       if (ball.x < -boundW + ball.radius) {
         ball.x = -boundW + ball.radius;
         ball.vx = Math.abs(ball.vx) * 0.75;
@@ -276,7 +343,6 @@
       const w = goalHalfW;
       const h = goalHeight;
 
-      // Fond de cage léger
       drawQuad(
         project(-w, 0, zBack),
         project(w, 0, zBack),
@@ -287,12 +353,10 @@
         1.5
       );
 
-      // Poteaux et barre transversale
       drawLine3D(-w, 0, zFront, -w, h, zFront, accentColor, 3.5);
       drawLine3D(w, 0, zFront, w, h, zFront, accentColor, 3.5);
       drawLine3D(-w, h, zFront, w, h, zFront, "#ffffff", 3.5);
 
-      // Profondeur supérieure et latérale
       drawLine3D(-w, h, zFront, -w, h, zBack, "rgba(255,255,255,0.6)", 2);
       drawLine3D(w, h, zFront, w, h, zBack, "rgba(255,255,255,0.6)", 2);
       drawLine3D(-w, 0, zBack, w, 0, zBack, "rgba(255,255,255,0.5)", 2);
@@ -461,7 +525,6 @@
       }
       ctx.stroke();
 
-      // Cage du fond (cible) et cage avant
       drawGoal(-boundL, -1, "#f87171");
 
       if (ball.z < car.z) {
@@ -477,10 +540,14 @@
 
     let lastTime = performance.now();
     function loop(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      update(dt);
-      render();
+      try {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+      } catch (err) {
+        console.error(err);
+      }
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
