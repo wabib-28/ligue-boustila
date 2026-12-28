@@ -249,11 +249,18 @@
       const l = car.halfL;
       const h = 1.1;
 
-      const s1 = project(...Object.values(localToWorld(-w * 1.1, 0.03, -l * 1.05, car)));
-      const s2 = project(...Object.values(localToWorld(w * 1.1, 0.03, -l * 1.05, car)));
-      const s3 = project(...Object.values(localToWorld(w * 1.1, 0.03, l * 1.05, car)));
-      const s4 = project(...Object.values(localToWorld(-w * 1.1, 0.03, l * 1.05, car)));
-      drawQuad(s1, s2, s3, s4, "rgba(0, 0, 0, 0.35)", null);
+      const s1Pt = localToWorld(-w * 1.1, 0.03, -l * 1.05, car);
+      const s2Pt = localToWorld(w * 1.1, 0.03, -l * 1.05, car);
+      const s3Pt = localToWorld(w * 1.1, 0.03, l * 1.05, car);
+      const s4Pt = localToWorld(-w * 1.1, 0.03, l * 1.05, car);
+      drawQuad(
+        project(s1Pt.x, s1Pt.y, s1Pt.z),
+        project(s2Pt.x, s2Pt.y, s2Pt.z),
+        project(s3Pt.x, s3Pt.y, s3Pt.z),
+        project(s4Pt.x, s4Pt.y, s4Pt.z),
+        "rgba(0, 0, 0, 0.35)",
+        null
+      );
 
       const bFL = localToWorld(-w, 0.2, -l, car);
       const bFR = localToWorld(w, 0.2, -l, car);
@@ -272,7 +279,7 @@
 
       drawQuad(
         project(tFL.x, tFL.y, tFL.z),
-        project(tFR.x, tFR.y, tFL.z),
+        project(tFR.x, tFR.y, tFR.z),
         project(tBR.x, tBR.y, tBR.z),
         project(tBL.x, tBL.y, tBL.z),
         "#60a5fa",
@@ -319,65 +326,3 @@
       );
 
       drawQuad(
-        project(-pitchHalfW, 0, -pitchHalfL),
-        project(pitchHalfW, 0, -pitchHalfL),
-        project(pitchHalfW, 0, pitchHalfL),
-        project(-pitchHalfW, 0, pitchHalfL),
-        "#2e8b57",
-        "rgba(255,255,255,0.4)"
-      );
-
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2.5;
-
-      const c1 = project(-pitchHalfW * 0.9, 0.02, -pitchHalfL * 0.9);
-      const c2 = project(pitchHalfW * 0.9, 0.02, -pitchHalfL * 0.9);
-      const c3 = project(pitchHalfW * 0.9, 0.02, pitchHalfL * 0.9);
-      const c4 = project(-pitchHalfW * 0.9, 0.02, pitchHalfL * 0.9);
-      ctx.beginPath();
-      ctx.moveTo(c1.x, c1.y);
-      ctx.lineTo(c2.x, c2.y);
-      ctx.lineTo(c3.x, c3.y);
-      ctx.lineTo(c4.x, c4.y);
-      ctx.closePath();
-      ctx.stroke();
-
-      const m1 = project(-pitchHalfW * 0.9, 0.02, 0);
-      const m2 = project(pitchHalfW * 0.9, 0.02, 0);
-      ctx.beginPath();
-      ctx.moveTo(m1.x, m1.y);
-      ctx.lineTo(m2.x, m2.y);
-      ctx.stroke();
-
-      ctx.beginPath();
-      const segs = 36;
-      const r = 5.5;
-      for (let i = 0; i <= segs; i++) {
-        const a = (i / segs) * Math.PI * 2;
-        const pt = project(Math.cos(a) * r, 0.02, Math.sin(a) * r);
-        if (i === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      }
-      ctx.stroke();
-
-      if (ball.z < car.z) {
-        drawBall();
-        drawCar();
-      } else {
-        drawCar();
-        drawBall();
-      }
-    }
-
-    let lastTime = performance.now();
-    function loop(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      update(dt);
-      render();
-      requestAnimationFrame(loop);
-    }
-    requestAnimationFrame(loop);
-  </script>
-</body>
-</html>
