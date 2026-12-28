@@ -11,10 +11,15 @@
       padding: 0;
     }
     body {
-      background: #111;
+      background: #18222f;
       color: #fff;
       font-family: Arial, sans-serif;
       overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
     }
     #hud {
       position: fixed;
@@ -42,73 +47,131 @@
     <p>Étape 1 : Terrain 3D de base — Développeur : Mouad Boustila</p>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.min.js"></script>
+  <canvas id="game"></canvas>
+
   <script>
-    // 1. Scène, caméra et rendu
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x18222f);
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
 
-    const camera = new THREE.PerspectiveCamera(
-      60,
-      window.innerWidth / window.innerHeight,
-      0.1,
-      500
-    );
-    camera.position.set(0, 28, 42);
-    camera.lookAt(0, 0, 0);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
-
-    // 2. Lumières
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
-    scene.add(ambientLight);
-
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
-    dirLight.position.set(20, 40, 25);
-    scene.add(dirLight);
-
-    // 3. Terrain vert
-    const pitchWidth = 44;
-    const pitchLength = 64;
-    const pitchGeo = new THREE.BoxGeometry(pitchWidth, 1, pitchLength);
-    const pitchMat = new THREE.MeshStandardMaterial({ color: 0x2e8b57 });
-    const pitch = new THREE.Mesh(pitchGeo, pitchMat);
-    pitch.position.y = -0.5;
-    scene.add(pitch);
-
-    // 4. Ligne centrale et rond central simples
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-    const centerLine = new THREE.Mesh(
-      new THREE.BoxGeometry(pitchWidth * 0.92, 0.06, 0.4),
-      lineMat
-    );
-    centerLine.position.y = 0.03;
-    scene.add(centerLine);
-
-    const centerCircle = new THREE.Mesh(
-      new THREE.RingGeometry(5.8, 6.2, 32),
-      lineMat
-    );
-    centerCircle.rotation.x = -Math.PI / 2;
-    centerCircle.position.y = 0.04;
-    scene.add(centerCircle);
-
-    // 5. Redimensionnement de la fenêtre
-    window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    // 6. Boucle d'animation
-    function animate() {
-      requestAnimationFrame(animate);
-      renderer.render(scene, camera);
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
     }
-    animate();
+    resize();
+    window.addEventListener("resize", resize);
+
+    // Projection 3D simple vers l'écran
+    const cam = { x: 0, y: 24, z: 42, fov: 520 };
+
+    function project(x, y, z) {
+      const dz = z + cam.z;
+      const dy = y - cam.y;
+      const dx = x - cam.x;
+      const scale = cam.fov / Math.max(4, dz);
+      return {
+        x: canvas.width / 2 + dx * scale,
+        y: canvas.height * 0.42 - dy * scale
+      };
+    }
+
+    function drawQuad(p1, p2, p3, p4, fill, stroke) {
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.lineTo(p4.x, p4.y);
+      ctx.closePath();
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fond ciel/stade
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, "#101822");
+      grad.addColorStop(1, "#243447");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const w = 22;
+      const l = 32;
+
+      // Épaisseur / socle du terrain
+      drawQuad(
+        project(-w, 0, -l),
+        project(w, 0, -l),
+        project(w, -1.5, -l),
+        project(-w, -1.5, -l),
+        "#1b5234"
+      );
+      drawQuad(
+        project(-w, 0, l),
+        project(w, 0, l),
+        project(w, -1.5, l),
+        project(-w, -1.5, l),
+        "#143d27"
+      );
+
+      // Pelouse verte
+      drawQuad(
+        project(-w, 0, -l),
+        project(w, 0, -l),
+        project(w, 0, l),
+        project(-w, 0, l),
+        "#2e8b57",
+        "rgba(255,255,255,0.4)"
+      );
+
+      // Lignes blanches du terrain
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+
+      // Contour
+      const c1 = project(-w * 0.9, 0.02, -l * 0.9);
+      const c2 = project(w * 0.9, 0.02, -l * 0.9);
+      const c3 = project(w * 0.9, 0.02, l * 0.9);
+      const c4 = project(-w * 0.9, 0.02, l * 0.9);
+      ctx.beginPath();
+      ctx.moveTo(c1.x, c1.y);
+      ctx.lineTo(c2.x, c2.y);
+      ctx.lineTo(c3.x, c3.y);
+      ctx.lineTo(c4.x, c4.y);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Ligne médiane
+      const m1 = project(-w * 0.9, 0.02, 0);
+      const m2 = project(w * 0.9, 0.02, 0);
+      ctx.beginPath();
+      ctx.moveTo(m1.x, m1.y);
+      ctx.lineTo(m2.x, m2.y);
+      ctx.stroke();
+
+      // Rond central
+      ctx.beginPath();
+      const segs = 36;
+      const r = 5.5;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const pt = project(Math.cos(a) * r, 0.02, Math.sin(a) * r);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+
+      requestAnimationFrame(render);
+    }
+
+    render();
   </script>
 </body>
 </html>
