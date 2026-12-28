@@ -42,9 +42,8 @@
     <p>Étape 1 : Terrain 3D de base — Développeur : Mouad Boustila</p>
   </div>
 
-  <script type="module">
-    import * as THREE from "https://esm.sh/three@0.170.0";
-
+  <script src="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.min.js"></script>
+  <script>
     // 1. Scène, caméra et rendu
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x18222f);
@@ -71,4 +70,45 @@
     scene.add(dirLight);
 
     // 3. Terrain vert
-    const
+    const pitchWidth = 44;
+    const pitchLength = 64;
+    const pitchGeo = new THREE.BoxGeometry(pitchWidth, 1, pitchLength);
+    const pitchMat = new THREE.MeshStandardMaterial({ color: 0x2e8b57 });
+    const pitch = new THREE.Mesh(pitchGeo, pitchMat);
+    pitch.position.y = -0.5;
+    scene.add(pitch);
+
+    // 4. Ligne centrale et rond central simples
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    const centerLine = new THREE.Mesh(
+      new THREE.BoxGeometry(pitchWidth * 0.92, 0.06, 0.4),
+      lineMat
+    );
+    centerLine.position.y = 0.03;
+    scene.add(centerLine);
+
+    const centerCircle = new THREE.Mesh(
+      new THREE.RingGeometry(5.8, 6.2, 32),
+      lineMat
+    );
+    centerCircle.rotation.x = -Math.PI / 2;
+    centerCircle.position.y = 0.04;
+    scene.add(centerCircle);
+
+    // 5. Redimensionnement de la fenêtre
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // 6. Boucle d'animation
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
