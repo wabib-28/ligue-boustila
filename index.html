@@ -44,7 +44,7 @@
 <body>
   <div id="hud">
     <h1>⚽ Ligue BOUSTILA</h1>
-    <p>Étape 1 : Terrain 3D de base — Développeur : Mouad Boustila</p>
+    <p>Étape 2 : Voiture (ZQSD ou Flèches) — Développeur : Mouad Boustila</p>
   </div>
 
   <canvas id="game"></canvas>
@@ -60,8 +60,33 @@
     resize();
     window.addEventListener("resize", resize);
 
-    // Projection 3D simple vers l'écran
     const cam = { x: 0, y: 24, z: 42, fov: 520 };
+    const pitchHalfW = 22;
+    const pitchHalfL = 32;
+    const boundW = pitchHalfW * 0.85;
+    const boundL = pitchHalfL * 0.85;
+
+    // État de la voiture (angle 0 = orientée vers le fond du terrain, -Z)
+    const car = {
+      x: 0,
+      z: 10,
+      angle: 0,
+      speed: 0,
+      maxSpeed: 24,
+      accel: 55,
+      friction: 4.5,
+      turnSpeed: 3.1,
+      halfW: 1.35,
+      halfL: 2.3
+    };
+
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      keys[e.key.toLowerCase()] = true;
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
 
     function project(x, y, z) {
       const dz = z + cam.z;
@@ -74,7 +99,7 @@
       };
     }
 
-    function drawQuad(p1, p2, p3, p4, fill, stroke) {
+    function drawQuad(p1, p2, p3, p4, fill, stroke, lineWidth = 2) {
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
@@ -87,46 +112,138 @@
       }
       if (stroke) {
         ctx.strokeStyle = stroke;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = lineWidth;
         ctx.stroke();
       }
+    }
+
+    function localToWorld(lx, ly, lz, entity) {
+      const cosA = Math.cos(entity.angle);
+      const sinA = Math.sin(entity.angle);
+      return {
+        x: entity.x + lx * cosA + lz * sinA,
+        y: ly,
+        z: entity.z - lx * sinA + lz * cosA
+      };
+    }
+
+    function update(dt) {
+      const forward = keys["z"] || keys["w"] || keys["arrowup"];
+      const backward = keys["s"] || keys["arrowdown"];
+      const left = keys["q"] || keys["a"] || keys["arrowleft"];
+      const right = keys["d"] || keys["arrowright"];
+
+      if (forward) {
+        car.speed += car.accel * dt;
+      } else if (backward) {
+        car.speed -= car.accel * 0.75 * dt;
+      } else {
+        const damp = Math.exp(-car.friction * dt);
+        car.speed *= damp;
+        if (Math.abs(car.speed) < 0.05) car.speed = 0;
+      }
+
+      car.speed = Math.max(-car.maxSpeed * 0.5, Math.min(car.maxSpeed, car.speed));
+
+      if (Math.abs(car.speed) > 0.15) {
+        const dir = car.speed >= 0 ? 1 : -1;
+        if (left) car.angle -= car.turnSpeed * dt * dir;
+        if (right) car.angle += car.turnSpeed * dt * dir;
+      }
+
+      car.x += Math.sin(car.angle) * car.speed * dt;
+      car.z -= Math.cos(car.angle) * car.speed * dt;
+
+      car.x = Math.max(-boundW, Math.min(boundW, car.x));
+      car.z = Math.max(-boundL, Math.min(boundL, car.z));
+    }
+
+    function drawCar() {
+      const w = car.halfW;
+      const l = car.halfL;
+      const h = 1.1;
+
+      // Ombre portée sur la pelouse
+      const s1 = project(...Object.values(localToWorld(-w * 1.1, 0.03, -l * 1.05, car)));
+      const s2 = project(...Object.values(localToWorld(w * 1.1, 0.03, -l * 1.05, car)));
+      const s3 = project(...Object.values(localToWorld(w * 1.1, 0.03, l * 1.05, car)));
+      const s4 = project(...Object.values(localToWorld(-w * 1.1, 0.03, l * 1.05, car)));
+      drawQuad(s1, s2, s3, s4, "rgba(0, 0, 0, 0.35)", null);
+
+      // Coins inférieurs et supérieurs de la carrosserie
+      const bFL = localToWorld(-w, 0.2, -l, car);
+      const bFR = localToWorld(w, 0.2, -l, car);
+      const bBR = localToWorld(w, 0.2, l, car);
+      const bBL = localToWorld(-w, 0.2, l, car);
+
+      const tFL = localToWorld(-w * 0.85, 0.2 + h, -l * 0.75, car);
+      const tFR = localToWorld(w * 0.85, 0.2 + h, -l * 0.75, car);
+      const tBR = localToWorld(w * 0.9, 0.2 + h * 0.85, l * 0.9, car);
+      const tBL = localToWorld(-w * 0.9, 0.2 + h * 0.85, l * 0.9, car);
+
+      // Côtés et avant/arrière
+      drawQuad(project(bFL.x, bFL.y, bFL.z), project(bBL.x, bBL.y, bBL.z), project(tBL.x, tBL.y, tBL.z), project(tFL.x, tFL.y, tFL.z), "#1d4ed8", "#0f172a", 1.5);
+      drawQuad(project(bFR.x, bFR.y, bFR.z), project(bBR.x, bBR.y, bBR.z), project(tBR.x, tBR.y, tBR.z), project(tFR.x, tFR.y, tFR.z), "#1e40af", "#0f172a", 1.5);
+      drawQuad(project(bBL.x, bBL.y, bBL.z), project(bBR.x, bBR.y, bBR.z), project(tBR.x, tBR.y, tBR.z), project(tBL.x, tBL.y, tBL.z), "#172554", "#0f172a", 1.5);
+      drawQuad(project(bFL.x, bFL.y, bFL.z), project(bFR.x, bFR.y, bFR.z), project(tFR.x, tFR.y, tFR.z), project(tFL.x, tFL.y, tFL.z), "#3b82f6", "#0f172a", 1.5);
+
+      // Toit de la voiture
+      drawQuad(
+        project(tFL.x, tFL.y, tFL.z),
+        project(tFR.x, tFR.y, tFR.z),
+        project(tBR.x, tBR.y, tBR.z),
+        project(tBL.x, tBL.y, tBL.z),
+        "#60a5fa",
+        "#ffffff",
+        1.5
+      );
+
+      // Repère visuel de l'avant (capot clair)
+      const hood1 = localToWorld(-w * 0.6, 0.22, -l, car);
+      const hood2 = localToWorld(w * 0.6, 0.22, -l, car);
+      const hood3 = localToWorld(w * 0.6, 0.22, -l * 0.55, car);
+      const hood4 = localToWorld(-w * 0.6, 0.22, -l * 0.55, car);
+      drawQuad(
+        project(hood1.x, hood1.y, hood1.z),
+        project(hood2.x, hood2.y, hood2.z),
+        project(hood3.x, hood3.y, hood3.z),
+        project(hood4.x, hood4.y, hood4.z),
+        "#facc15",
+        null
+      );
     }
 
     function render() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Fond ciel/stade
       const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
       grad.addColorStop(0, "#101822");
       grad.addColorStop(1, "#243447");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      const w = 22;
-      const l = 32;
-
-      // Épaisseur / socle du terrain
+      // Socle du terrain
       drawQuad(
-        project(-w, 0, -l),
-        project(w, 0, -l),
-        project(w, -1.5, -l),
-        project(-w, -1.5, -l),
+        project(-pitchHalfW, 0, -pitchHalfL),
+        project(pitchHalfW, 0, -pitchHalfL),
+        project(pitchHalfW, -1.5, -pitchHalfL),
+        project(-pitchHalfW, -1.5, -pitchHalfL),
         "#1b5234"
       );
       drawQuad(
-        project(-w, 0, l),
-        project(w, 0, l),
-        project(w, -1.5, l),
-        project(-w, -1.5, l),
+        project(-pitchHalfW, 0, pitchHalfL),
+        project(pitchHalfW, 0, pitchHalfL),
+        project(pitchHalfW, -1.5, pitchHalfL),
+        project(-pitchHalfW, -1.5, pitchHalfL),
         "#143d27"
       );
 
       // Pelouse verte
       drawQuad(
-        project(-w, 0, -l),
-        project(w, 0, -l),
-        project(w, 0, l),
-        project(-w, 0, l),
+        project(-pitchHalfW, 0, -pitchHalfL),
+        project(pitchHalfW, 0, -pitchHalfL),
+        project(pitchHalfW, 0, pitchHalfL),
+        project(-pitchHalfW, 0, pitchHalfL),
         "#2e8b57",
         "rgba(255,255,255,0.4)"
       );
@@ -135,11 +252,10 @@
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2.5;
 
-      // Contour
-      const c1 = project(-w * 0.9, 0.02, -l * 0.9);
-      const c2 = project(w * 0.9, 0.02, -l * 0.9);
-      const c3 = project(w * 0.9, 0.02, l * 0.9);
-      const c4 = project(-w * 0.9, 0.02, l * 0.9);
+      const c1 = project(-pitchHalfW * 0.9, 0.02, -pitchHalfL * 0.9);
+      const c2 = project(pitchHalfW * 0.9, 0.02, -pitchHalfL * 0.9);
+      const c3 = project(pitchHalfW * 0.9, 0.02, pitchHalfL * 0.9);
+      const c4 = project(-pitchHalfW * 0.9, 0.02, pitchHalfL * 0.9);
       ctx.beginPath();
       ctx.moveTo(c1.x, c1.y);
       ctx.lineTo(c2.x, c2.y);
@@ -148,15 +264,13 @@
       ctx.closePath();
       ctx.stroke();
 
-      // Ligne médiane
-      const m1 = project(-w * 0.9, 0.02, 0);
-      const m2 = project(w * 0.9, 0.02, 0);
+      const m1 = project(-pitchHalfW * 0.9, 0.02, 0);
+      const m2 = project(pitchHalfW * 0.9, 0.02, 0);
       ctx.beginPath();
       ctx.moveTo(m1.x, m1.y);
       ctx.lineTo(m2.x, m2.y);
       ctx.stroke();
 
-      // Rond central
       ctx.beginPath();
       const segs = 36;
       const r = 5.5;
@@ -168,10 +282,18 @@
       }
       ctx.stroke();
 
-      requestAnimationFrame(render);
+      drawCar();
     }
 
-    render();
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
