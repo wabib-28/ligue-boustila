@@ -166,7 +166,6 @@
       car.x = Math.max(-boundW, Math.min(boundW, car.x));
       car.z = Math.max(-boundL, Math.min(boundL, car.z));
 
-      // Collision voiture -> ballon
       const dx = ball.x - car.x;
       const dz = ball.z - car.z;
       const dist = Math.hypot(dx, dz);
@@ -184,7 +183,6 @@
         ball.vz = nz * impactSpeed;
       }
 
-      // Déplacement et frottement du ballon
       ball.x += ball.vx * dt;
       ball.z += ball.vz * dt;
       const ballDamp = Math.exp(-ball.friction * dt);
@@ -267,4 +265,119 @@
       const tBR = localToWorld(w * 0.9, 0.2 + h * 0.85, l * 0.9, car);
       const tBL = localToWorld(-w * 0.9, 0.2 + h * 0.85, l * 0.9, car);
 
+      drawQuad(project(bFL.x, bFL.y, bFL.z), project(bBL.x, bBL.y, bBL.z), project(tBL.x, tBL.y, tBL.z), project(tFL.x, tFL.y, tFL.z), "#1d4ed8", "#0f172a", 1.5);
+      drawQuad(project(bFR.x, bFR.y, bFR.z), project(bBR.x, bBR.y, bBR.z), project(tBR.x, tBR.y, tBR.z), project(tFR.x, tFR.y, tFR.z), "#1e40af", "#0f172a", 1.5);
+      drawQuad(project(bBL.x, bBL.y, bBL.z), project(bBR.x, bBR.y, bBR.z), project(tBR.x, tBR.y, tBR.z), project(tBL.x, tBL.y, tBL.z), "#172554", "#0f172a", 1.5);
+      drawQuad(project(bFL.x, bFL.y, bFL.z), project(bFR.x, bFR.y, bFR.z), project(tFR.x, tFR.y, tFR.z), project(tFL.x, tFL.y, tFL.z), "#3b82f6", "#0f172a", 1.5);
+
       drawQuad(
+        project(tFL.x, tFL.y, tFL.z),
+        project(tFR.x, tFR.y, tFL.z),
+        project(tBR.x, tBR.y, tBR.z),
+        project(tBL.x, tBL.y, tBL.z),
+        "#60a5fa",
+        "#ffffff",
+        1.5
+      );
+
+      const hood1 = localToWorld(-w * 0.6, 0.22, -l, car);
+      const hood2 = localToWorld(w * 0.6, 0.22, -l, car);
+      const hood3 = localToWorld(w * 0.6, 0.22, -l * 0.55, car);
+      const hood4 = localToWorld(-w * 0.6, 0.22, -l * 0.55, car);
+      drawQuad(
+        project(hood1.x, hood1.y, hood1.z),
+        project(hood2.x, hood2.y, hood2.z),
+        project(hood3.x, hood3.y, hood3.z),
+        project(hood4.x, hood4.y, hood4.z),
+        "#facc15",
+        null
+      );
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, "#101822");
+      grad.addColorStop(1, "#243447");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      drawQuad(
+        project(-pitchHalfW, 0, -pitchHalfL),
+        project(pitchHalfW, 0, -pitchHalfL),
+        project(pitchHalfW, -1.5, -pitchHalfL),
+        project(-pitchHalfW, -1.5, -pitchHalfL),
+        "#1b5234"
+      );
+      drawQuad(
+        project(-pitchHalfW, 0, pitchHalfL),
+        project(pitchHalfW, 0, pitchHalfL),
+        project(pitchHalfW, -1.5, pitchHalfL),
+        project(-pitchHalfW, -1.5, pitchHalfL),
+        "#143d27"
+      );
+
+      drawQuad(
+        project(-pitchHalfW, 0, -pitchHalfL),
+        project(pitchHalfW, 0, -pitchHalfL),
+        project(pitchHalfW, 0, pitchHalfL),
+        project(-pitchHalfW, 0, pitchHalfL),
+        "#2e8b57",
+        "rgba(255,255,255,0.4)"
+      );
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+
+      const c1 = project(-pitchHalfW * 0.9, 0.02, -pitchHalfL * 0.9);
+      const c2 = project(pitchHalfW * 0.9, 0.02, -pitchHalfL * 0.9);
+      const c3 = project(pitchHalfW * 0.9, 0.02, pitchHalfL * 0.9);
+      const c4 = project(-pitchHalfW * 0.9, 0.02, pitchHalfL * 0.9);
+      ctx.beginPath();
+      ctx.moveTo(c1.x, c1.y);
+      ctx.lineTo(c2.x, c2.y);
+      ctx.lineTo(c3.x, c3.y);
+      ctx.lineTo(c4.x, c4.y);
+      ctx.closePath();
+      ctx.stroke();
+
+      const m1 = project(-pitchHalfW * 0.9, 0.02, 0);
+      const m2 = project(pitchHalfW * 0.9, 0.02, 0);
+      ctx.beginPath();
+      ctx.moveTo(m1.x, m1.y);
+      ctx.lineTo(m2.x, m2.y);
+      ctx.stroke();
+
+      ctx.beginPath();
+      const segs = 36;
+      const r = 5.5;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const pt = project(Math.cos(a) * r, 0.02, Math.sin(a) * r);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+
+      if (ball.z < car.z) {
+        drawBall();
+        drawCar();
+      } else {
+        drawCar();
+        drawBall();
+      }
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
